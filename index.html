@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Diák Randomizer</title>
+  <style>
+    :root{--bg:#f6f8fa;--card:#ffffff;--accent:#2563eb;--muted:#6b7280}
+    body{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;background:var(--bg);margin:0;padding:24px;color:#111}
+    .container{max-width:980px;margin:0 auto}
+    h1{font-size:20px;margin:0 0 12px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    textarea{width:100%;height:220px;padding:10px;border:1px solid #e6e9ee;border-radius:8px;resize:vertical}
+    label{display:block;margin-bottom:6px;font-weight:600}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid rgba(37,99,235,0.16)}
+    input[type=number]{width:100px;padding:6px;border-radius:6px;border:1px solid #e6e9ee}
+    .result{margin-top:12px}
+    .list{padding:6px;margin:6px 0;border-radius:8px;background:#fafafa;border:1px dashed #e9eef8}
+    .group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+    .group{background:#fff;padding:8px;border-radius:8px;border:1px solid #eef2ff}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    .pick{font-size:18px;font-weight:700;margin-top:8px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Diák Randomizer — egyfájl HTML</h1>
+    <div class="grid">
+      <div class="card">
+        <label for="names">Diákok (egy név / sor)</label>
+        <textarea id="names" placeholder="Írd be vagy illeszd be a neveket, soronként egyet...">Béla
+Anna
+Zsolt
+Kata
+Márk
+Eszter
+Gábor
+Dóra
+László
+Réka</textarea>
+
+        <div class="controls">
+          <button id="shuffleBtn">Nevek összekeverése</button>
+          <button id="pickBtn" class="secondary">Kisorsol egy diákot</button>
+          <button id="copyBtn" class="secondary">Másolás vágólapra</button>
+          <button id="clearBtn" class="secondary">Töröl</button>
+        </div>
+
+        <div class="result" id="shuffleResult">
+          <!-- shuffled list appears here -->
+        </div>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid #eef2f8">
+
+        <label>Véletlenszerű csoportok létrehozása</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div>
+            <div class="small muted">Művelet</div>
+            <select id="groupMode">
+              <option value="groups">Csoportok száma</option>
+              <option value="size">Csoportméret</option>
+            </select>
+          </div>
+          <div>
+            <div class="small muted">Érték</div>
+            <input type="number" id="groupValue" min="1" value="3">
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="makeGroupsBtn">Csoportok létrehozása</button>
+            <button id="evenBtn" class="secondary">Egyenletes elosztás</button>
+          </div>
+        </div>
+
+        <div class="result" id="groupsResult"></div>
+      </div>
+
+      <div class="card">
+        <label>Gyors műveletek</label>
+        <div class="small muted">Kisorsolás vagy megtekintés anélkül, hogy a szöveget átírnád</div>
+
+        <div style="margin-top:10px">
+          <button id="peekBtn">Megnéz (nem módosít)</button>
+          <button id="shuffleInPlaceBtn" class="secondary">Keverés és felülír</button>
+        </div>
+
+        <div class="result" id="peekResult"></div>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid #eef2f8">
+
+        <label>Beállítások</label>
+        <div class="small muted">A sorsolás módja: kriptográfiai véletlenszerűség (jobb véletlenek)</div>
+        <div style="margin-top:8px">
+          <label class="small">Sorrend megjelenítése</label>
+          <div id="orderTip" class="muted small">A kevert lista felülírható a textarea-val, vagy megtekinthető külön.</div>
+        </div>
+
+        <footer>
+          Töltse le ezt az oldalt vagy futtassa helyben — nincs szükség szerverre.
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- segédfüggvények ---
+    function getNames() {
+      const raw = document.getElementById('names').value;
+      return raw.split('\n').map(s => s.trim()).filter(s => s.length);
+    }
+
+    function setNames(arr) {
+      document.getElementById('names').value = arr.join('\n');
+    }
+
+    // Fisher-Yates shuffle using crypto for better randomness when available
+    function shuffleArray(array) {
+      const a = array.slice();
+      const n = a.length;
+      // generate random bytes
+      let i = n;
+      while (i > 1) {
+        // get a random 32-bit unsigned
+        const rand = crypto.getRandomValues(new Uint32Array(1))[0];
+        const j = rand % i; // uniform enough for our use
+        i -= 1;
+        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+
+    function renderList(container, list) {
+      if (!list || list.length === 0) {
+        container.innerHTML = '<div class="muted">Nincsenek nevek.</div>';
+        return;
+      }
+      container.innerHTML = '<div class="list">' + list.map((n,i)=>`<div>${i+1}. ${escapeHtml(n)}</div>`).join('') + '</div>';
+    }
+
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c];}); }
+
+    // --- eseménykezelők ---
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const shuffleResult = document.getElementById('shuffleResult');
+    shuffleBtn.addEventListener('click', ()=>{
+      const names = getNames();
+      const shuffled = shuffleArray(names);
+      renderList(shuffleResult, shuffled);
+    });
+
+    const pickBtn = document.getElementById('pickBtn');
+    pickBtn.addEventListener('click', ()=>{
+      const names = getNames();
+      if (names.length === 0) {
+        document.getElementById('peekResult').innerHTML = '<div class="muted">Nincsenek nevek a listában.</div>';
+        return;
+      }
+      const pick = names[crypto.getRandomValues(new Uint32Array(1))[0] % names.length];
+      document.getElementById('peekResult').innerHTML = '<div class="pick">🎉 ' + escapeHtml(pick) + '</div>';
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', async ()=>{
+      try{
+        await navigator.clipboard.writeText(document.getElementById('names').value);
+        alert('A névlista a vágólapra másolva.');
+      }catch(e){
+        alert('Másolás sikertelen. Használj böngésző funkciót.');
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', ()=>{
+      if (!confirm('Biztosan törlöd a névlistát?')) return;
+      document.getElementById('names').value = '';
+      document.getElementById('shuffleResult').innerHTML = '';
+      document.getElementById('groupsResult').innerHTML = '';
+      document.getElementById('peekResult').innerHTML = '';
+    });
+
+    // csoportosítás
+    function makeGroupsByNumber(names, groupsCount, even=false){
+      const shuffled = shuffleArray(names);
+      const groups = Array.from({length: groupsCount}, ()=>[]);
+      if (even) {
+        // distribute round-robin to balance as much as possible
+        let idx = 0;
+        for (const name of shuffled){ groups[idx % groupsCount].push(name); idx++; }
+      } else {
+        // simple slicing: compute sizes
+        const base = Math.floor(names.length / groupsCount);
+        let remainder = names.length % groupsCount;
+        let cursor = 0;
+        for (let i=0;i<groupsCount;i++){
+          const size = base + (remainder>0?1:0);
+          remainder = Math.max(0,remainder-1);
+          groups[i] = shuffled.slice(cursor, cursor+size);
+          cursor += size;
+        }
+      }
+      return groups;
+    }
+
+    function makeGroupsBySize(names, size, even=false){
+      if (size <= 0) return [];
+      const groupsCount = Math.ceil(names.length / size);
+      return makeGroupsByNumber(names, groupsCount, even);
+    }
+
+    document.getElementById('makeGroupsBtn').addEventListener('click', ()=>{
+      const mode = document.getElementById('groupMode').value;
+      const val = parseInt(document.getElementById('groupValue').value,10) || 0;
+      const names = getNames();
+      if (names.length === 0){ document.getElementById('groupsResult').innerHTML = '<div class="muted">Nincsenek nevek.</div>'; return; }
+      let groups = [];
+      if (mode === 'groups'){
+        const g = Math.max(1, Math.min(val, names.length));
+        groups = makeGroupsByNumber(names,g,false);
+      } else {
+        const s = Math.max(1, val);
+        groups = makeGroupsBySize(names,s,false);
+      }
+      renderGroups(groups);
+    });
+
+    document.getElementById('evenBtn').addEventListener('click', ()=>{
+      const mode = document.getElementById('groupMode').value;
+      const val = parseInt(document.getElementById('groupValue').value,10) || 0;
+      const names = getNames();
+      if (names.length === 0){ document.getElementById('groupsResult').innerHTML = '<div class="muted">Nincsenek nevek.</div>'; return; }
+      let groups = [];
+      if (mode === 'groups'){
+        const g = Math.max(1, Math.min(val, names.length));
+        groups = makeGroupsByNumber(names,g,true);
+      } else {
+        const s = Math.max(1, val);
+        groups = makeGroupsBySize(names,s,true);
+      }
+      renderGroups(groups);
+    });
+
+    function renderGroups(groups){
+      const out = document.getElementById('groupsResult');
+      if (!groups || groups.length === 0){ out.innerHTML = '<div class="muted">Nincsenek csoportok.</div>'; return; }
+      let html = '<div class="group-grid">';
+      groups.forEach((g,i)=>{
+        html += `<div class="group"><div style="font-weight:700;margin-bottom:6px">Csoport ${i+1} <span class=\"muted small\">(${g.length})</span></div>`;
+        if (g.length===0) html += '<div class="muted">Üres</div>'
+        else html += '<ol style="padding-left:18px;margin:0">'+ g.map(n=>`<li>${escapeHtml(n)}</li>`).join('') + '</ol>';
+        html += '</div>';
+      });
+      html += '</div>';
+      out.innerHTML = html;
+    }
+
+    // peek és shuffle in place
+    document.getElementById('peekBtn').addEventListener('click', ()=>{
+      const names = getNames();
+      if (names.length === 0){ document.getElementById('peekResult').innerHTML = '<div class="muted">Nincsenek nevek.</div>'; return; }
+      const shuffled = shuffleArray(names);
+      renderList(document.getElementById('peekResult'), shuffled);
+    });
+
+    document.getElementById('shuffleInPlaceBtn').addEventListener('click', ()=>{
+      const names = getNames();
+      const shuffled = shuffleArray(names);
+      setNames(shuffled);
+      renderList(document.getElementById('shuffleResult'), shuffled);
+      document.getElementById('peekResult').innerHTML = '<div class="small muted">A lista felülírva.</div>';
+    });
+
+    // init: show default shuffled list
+    (function init(){
+      const names = getNames();
+      renderList(document.getElementById('shuffleResult'), names);
+    })();
+  </script>
+</body>
+</html>
